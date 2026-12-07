@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: payroll
+      POSTGRES_PASSWORD: payroll
+      POSTGRES_DB: payroll
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://payroll:payroll@db:5432/payroll?sslmode=disable
+      PLATFORM_KEY: ${PLATFORM_KEY:?set PLATFORM_KEY}
+      CORS_ORIGIN: http://localhost:3001
+    ports: ["8080:8080"]
+    depends_on: [db]
+
+  web:
+    build: ./web
+    environment:
+      PAYROLL_API_URL: http://api:8080
+      PAYROLL_API_KEY: ${PAYROLL_API_KEY:-}
+    ports: ["3001:3001"]
+    depends_on: [api]
+
+volumes:
+  pgdata:
