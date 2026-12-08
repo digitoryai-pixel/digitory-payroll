@@ -263,6 +263,7 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		return queryJSON(ctx, tx, `
 			SELECT e.id, e.code, e.name, e.designation, e.department, e.grade, e.status, e.doj, e.gender,
 			       e.outlet_id, o.name AS outlet, e.legal_entity_id, e.uan, e.digitory_staff_id,
+			       EXISTS (SELECT 1 FROM face_templates ft WHERE ft.employee_id = e.id) AS face_enrolled,
 			       (SELECT sum((c->>'monthly')::bigint) FROM salary_structures ss, jsonb_array_elements(ss.components) c
 			         WHERE ss.employee_id = e.id AND ss.effective_from = (SELECT max(effective_from) FROM salary_structures WHERE employee_id = e.id)) AS monthly_gross
 			FROM employees e LEFT JOIN outlets o ON o.id = e.outlet_id

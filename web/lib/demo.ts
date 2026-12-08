@@ -10,6 +10,19 @@ export function demo(path: string, init?: RequestInit): unknown {
   const q = url.searchParams;
   const method = init?.method ?? "GET";
   if (method !== "GET") {
+    if (/\/face\/(consent|enroll)$/.test(p)) {
+      const id = p.split("/")[3];
+      const body = (() => { try { return JSON.parse(String(init?.body ?? "{}")); } catch { return {}; } })();
+      const prev = faceStatus(id);
+      faceState[id] = p.endsWith("enroll")
+        ? { ...prev, templates: 3, model: "sface_2021dec", enrolled_at: new Date().toISOString() }
+        : { ...prev, face_consent_at: new Date().toISOString(), face_consent_by: body.recorded_by ?? "Manager", face_withdrawn_at: null };
+      return p.endsWith("enroll") ? { enrolled: true, good_frames: 3, frames: [], status: faceState[id] } : faceState[id];
+    }
+    const del = p.match(/^\/v1\/employees\/([^/]+)\/face$/);
+    if (del && method === "DELETE")
+      return (faceState[del[1]] = { ...faceStatus(del[1]), templates: 0, enrolled_at: null, face_withdrawn_at: new Date().toISOString() });
+    if (p === "/v1/kiosk-devices") return { id: "kd-new", device_token: "dk_demo_" + Math.random().toString(16).slice(2, 14), note: "Enter this token on the kiosk once; it is not shown again." };
     // Mutations are no-ops in demo mode.
     if (p.endsWith("/compute") || p.endsWith("/lock")) return d.runs[0];
     return { ok: true, demo: true };
@@ -38,6 +51,11 @@ export function demo(path: string, init?: RequestInit): unknown {
         (!q.get("outlet_id") || e.outlet_id === q.get("outlet_id")),
     );
   }
+  if ((m = p.match(/^\/v1\/employees\/([^/]+)\/face$/))) {
+    return faceStatus(m[1]);
+  }
+  if (p === "/v1/kiosk-devices") return kioskDevices;
+  if (p === "/v1/face/attempts") return attempts;
   if ((m = p.match(/^\/v1\/employees\/([^/]+)\/salary-structures$/))) {
     const e = d.employees.find((x: any) => x.id === m![1]);
     return e ? [{ effective_from: e.doj, components: e.components }] : [];
@@ -67,3 +85,48 @@ export function demo(path: string, init?: RequestInit): unknown {
 }
 
 export const demoPoolFor = (outletId: string) => d.pools.find((p: any) => p.outlet_id === outletId);
+
+// ---- Face attendance demo data ----
+const faceState: Record<string, any> = {};
+const notEnrolled = new Set(["e07", "e12"]);
+function faceStatus(id: string) {
+  if (faceState[id]) return faceState[id];
+  const enrolled = !notEnrolled.has(id);
+  return {
+    employee_id: id,
+    face_consent_at: enrolled ? "2026-10-02T11:20:00+05:30" : null,
+    face_consent_by: enrolled ? "Priya Menon" : null,
+    face_consent_version: enrolled ? "face-attendance-notice-v1" : null,
+    face_withdrawn_at: null,
+    templates: enrolled ? 3 : 0,
+    enrolled_at: enrolled ? "2026-10-02T11:24:00+05:30" : null,
+    model: enrolled ? "sface_2021dec" : null,
+  };
+}
+const kioskDevices = [
+  { id: "kd1", name: "Staff entrance tablet", prefix: "dk_3f9a1c", outlet_id: "o1", outlet: "Indiranagar", created_at: "2026-10-01T10:00:00+05:30", last_seen_at: "2026-12-08T11:58:00+05:30", revoked_at: null },
+  { id: "kd2", name: "Kitchen door tablet", prefix: "dk_7b20e4", outlet_id: "o2", outlet: "Whitefield", created_at: "2026-10-03T09:30:00+05:30", last_seen_at: "2026-12-08T11:41:00+05:30", revoked_at: null },
+  { id: "kd3", name: "Back office tablet", prefix: "dk_c41d88", outlet_id: "o3", outlet: "Lower Parel", created_at: "2026-10-05T16:10:00+05:30", last_seen_at: "2026-12-08T10:02:00+05:30", revoked_at: null },
+];
+const attempts = [
+  { at: "2026-12-08T11:58:12+05:30", result: "matched", best_score: 0.912, second_score: 0.41, liveness_reason: "", code: "DG002", name: "Meena S", outlet: "Indiranagar", device: "Staff entrance tablet" },
+  { at: "2026-12-08T11:52:40+05:30", result: "matched", best_score: 0.874, second_score: 0.38, liveness_reason: "", code: "DG004", name: "Lakshmi N", outlet: "Indiranagar", device: "Staff entrance tablet" },
+  { at: "2026-12-08T11:47:03+05:30", result: "liveness_failed", best_score: null, second_score: null, liveness_reason: "challenge_not_completed", code: null, name: null, outlet: "Whitefield", device: "Kitchen door tablet" },
+  { at: "2026-12-08T11:46:21+05:30", result: "matched", best_score: 0.803, second_score: 0.36, liveness_reason: "", code: "DG009", name: "Manoj T", outlet: "Whitefield", device: "Kitchen door tablet" },
+  { at: "2026-12-08T11:30:55+05:30", result: "retry", best_score: 0.51, second_score: 0.33, liveness_reason: "", code: null, name: null, outlet: "Lower Parel", device: "Back office tablet" },
+  { at: "2026-12-08T11:31:20+05:30", result: "matched", best_score: 0.851, second_score: 0.4, liveness_reason: "", code: "DG011", name: "Sneha Joshi", outlet: "Lower Parel", device: "Back office tablet" },
+  { at: "2026-12-08T10:58:09+05:30", result: "matched", best_score: 0.938, second_score: 0.44, liveness_reason: "", code: "DG001", name: "Ravi Kumar", outlet: "Indiranagar", device: "Staff entrance tablet" },
+  { at: "2026-12-08T10:12:44+05:30", result: "unknown", best_score: 0.29, second_score: 0.22, liveness_reason: "", code: null, name: null, outlet: "Indiranagar", device: "Staff entrance tablet" },
+];
+
+export function demoKiosk(path: string, body?: any) {
+  if (path.endsWith("/hello")) return { outlet: "Indiranagar", tenant: d.tenant.name, face_enabled: "yes" };
+  if (path.endsWith("/challenge")) {
+    const all = ["left", "right", "left_right", "right_left"];
+    const ch = all[Math.floor(Math.random() * all.length)];
+    return { nonce: "demo-" + Date.now(), challenge: ch, steps: ch.split("_") };
+  }
+  const n = (body?.images ?? []).length;
+  if (n < 3) return { result: "liveness_failed", message: "Couldn't see your face clearly. Move closer and try again." };
+  return { result: "matched", employee: { name: "Ravi Kumar", code: "DG001" }, direction: "in", at: new Date().toISOString(), score: 0.91 };
+}

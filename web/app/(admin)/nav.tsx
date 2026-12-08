@@ -8,6 +8,7 @@ const items = [
   ["/attendance", "Attendance"],
   ["/payroll", "Payroll runs"],
   ["/service-charge", "Service charge"],
+  ["/face", "Face attendance"],
   ["/integration", "Digitory integration"],
 ];
 

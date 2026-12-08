@@ -14,8 +14,16 @@ services:
       DATABASE_URL: postgres://payroll:payroll@db:5432/payroll?sslmode=disable
       PLATFORM_KEY: ${PLATFORM_KEY:?set PLATFORM_KEY}
       CORS_ORIGIN: http://localhost:3001
+      FACE_SERVICE_URL: http://face:8090
+      FACE_SERVICE_KEY: ${FACE_SERVICE_KEY:?set FACE_SERVICE_KEY}
     ports: ["8080:8080"]
-    depends_on: [db]
+    depends_on: [db, face]
+
+  face:
+    build: ./face-service
+    environment:
+      FACE_SERVICE_KEY: ${FACE_SERVICE_KEY:?set FACE_SERVICE_KEY}
+    # internal only: no published port
 
   web:
     build: ./web

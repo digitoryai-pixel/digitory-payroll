@@ -1,12 +1,16 @@
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { inr } from "@/lib/format";
+import FaceEnrol from "./face-enrol";
 
 export default async function Employee({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const e = await api(`/v1/employees/${id}`).catch(() => null);
   if (!e) notFound();
-  const structures = await api<any[]>(`/v1/employees/${id}/salary-structures`);
+  const [structures, faceSt] = await Promise.all([
+    api<any[]>(`/v1/employees/${id}/salary-structures`),
+    api(`/v1/employees/${id}/face`).catch(() => null),
+  ]);
   const cur = structures[0];
   const total = cur ? cur.components.reduce((s: number, c: any) => s + c.monthly, 0) : 0;
   const wages = cur ? cur.components.filter((c: any) => c.is_wage).reduce((s: number, c: any) => s + c.monthly, 0) : 0;
@@ -61,6 +65,9 @@ export default async function Employee({ params }: { params: Promise<{ id: strin
             <p className="muted">No salary structure yet. Post one to /v1/employees/{id}/salary-structures, or send monthly_gross in the Digitory staff.upserted event.</p>
           )}
         </div>
+      </div>
+      <div className="grid2">
+        <FaceEnrol id={id} name={e.name} initial={faceSt} />
       </div>
     </>
   );

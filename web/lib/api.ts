@@ -32,3 +32,18 @@ export async function raw(path: string): Promise<Response> {
   }
   return fetch(BASE + path, { cache: "no-store", headers: { Authorization: `Bearer ${KEY}` } });
 }
+
+// Kiosk calls authenticate with the tablet's own device token (outlet-scoped),
+// never the tenant API key.
+export async function kiosk(path: string, token: string, body?: unknown): Promise<Response> {
+  if (!BASE) {
+    const { demoKiosk } = await import("./demo");
+    return Response.json(demoKiosk(path, body));
+  }
+  return fetch(BASE + path, {
+    method: body === undefined ? "GET" : "POST",
+    cache: "no-store",
+    headers: { "X-Kiosk-Token": token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}

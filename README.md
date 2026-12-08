@@ -17,6 +17,11 @@ Digitory backoffice and POS. Go + PostgreSQL API, Next.js admin UI.
   - Split shifts (lunch and dinner) and night shifts that cross midnight.
   - Punches from face terminals, biometric devices, the geo-selfie app (with an offline queue) and POS logins.
   - Geofence and face-match flags, late marks, overtime paid at twice the ordinary wage rate, week-offs and holidays, and manager overrides.
+- **In-house face attendance:**
+  - YuNet and SFace models, both licensed for commercial use. No third-party biometric API is used and no photos are stored.
+  - Outlet tablet kiosk with a random head-turn liveness challenge.
+  - Webcam enrolment with recorded consent and duplicate-face detection.
+  - Templates are erased on exit. See `docs/face-attendance.md`.
 - **Service charge:** pooled daily from the Digitory POS and split by grade points × days present, with a configurable house share. Rounding remainders are assigned so the split always adds up exactly.
 - **Month end:**
   - Payslips in Digitory branding.
@@ -36,8 +41,12 @@ backend/
   internal/exports     ECR, ESIC, bank CSV, journal (pure, tested)
   internal/api         REST handlers, Digitory webhooks, payslip HTML
   internal/db          migrations (embedded) + tenant-scoped transactions
-web/                   Next.js 16 admin UI (Digitory branded)
+  internal/face        face matching, liveness challenge, enrolment checks (pure, tested)
+  cmd/faceeval         accuracy / spoof evaluation against a running face service
+face-service/          Python + OpenCV face detection & embeddings (stateless)
+web/                   Next.js 16 admin UI + /kiosk tablet app (Digitory branded)
 docs/digitory-integration.md   how backoffice & POS connect
+docs/face-attendance.md        face recognition design, thresholds, limits
 ```
 
 ## Run locally
@@ -59,12 +68,14 @@ PAYROLL_API_URL=http://localhost:8080 PAYROLL_API_KEY=dp_live_… npm run dev   
 Without `PAYROLL_API_URL` the UI runs in **demo mode**: November 2026 sample
 data for 3 outlets and 12 staff, every figure computed by the real Go engines.
 
-Or run everything: `PLATFORM_KEY=… docker compose up --build`.
+Or run everything: `PLATFORM_KEY=… FACE_SERVICE_KEY=… docker compose up --build`.
+Tablet kiosk: open `/kiosk` and enter a device token from the Face attendance page.
 
 ## Tests
 
 ```bash
 cd backend && go test ./internal/...
+cd face-service && FACE_TEST_DIR=/path/to/faces pytest -q
 ```
 
 The tests cover:
@@ -94,4 +105,5 @@ a payroll CA verify before the first live run:
 - [ ] Bank-specific transfer templates (HDFC, ICICI, Axis) + payout via PG partner
 - [ ] Signed launch-token SSO from Digitory backoffice; multi-tenant hosted UI
 - [ ] Staff app: payslips, attendance, selfie punch (offline-first)
-- [ ] Face-template enrolment via a liveness-checking provider
+- [ ] Passive anti-spoof model (MiniFASNet) as a second liveness layer; IR-camera kiosk option
+- [ ] Face punch from the staff app (1:1 verify + geofence)

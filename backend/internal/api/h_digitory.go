@@ -143,8 +143,13 @@ func handleDigitoryEvent(ctx context.Context, tx *sql.Tx, ev webhookEvent) error
 		if err := json.Unmarshal(ev.Data, &d); err != nil {
 			return badRequest(err.Error())
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE employees SET status='exited', dol=$2, updated_at=now() WHERE digitory_staff_id=$1`, d.StaffID, d.DOL)
-		return err
+		var empID string
+		if err := tx.QueryRowContext(ctx, `UPDATE employees SET status='exited', dol=$2, updated_at=now() WHERE digitory_staff_id=$1 RETURNING id`,
+			d.StaffID, d.DOL).Scan(&empID); err != nil {
+			return badRequest("unknown staff " + d.StaffID)
+		}
+		// Purpose over: erase face templates (DPDP Act data minimisation).
+		return eraseFace(ctx, tx, empID)
 
 	case "pos.service_charge.daily":
 		var d struct {

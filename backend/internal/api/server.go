@@ -19,6 +19,7 @@ import (
 
 	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/auth"
 	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/db"
+	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/face"
 )
 
 type Server struct {
@@ -26,6 +27,7 @@ type Server struct {
 	PlatformKey string
 	CORSOrigin  string
 	Log         *slog.Logger
+	Face        *face.Client // nil = face recognition disabled
 }
 
 type ctxKey int
@@ -85,6 +87,20 @@ func (s *Server) Routes() http.Handler {
 	t("GET /v1/payslips/{id}", s.getPayslip)
 	t("GET /v1/payslips/{id}/html", s.payslipHTML)
 
+	// Face recognition (in-house)
+	t("GET /v1/employees/{id}/face", s.getFaceStatus)
+	t("POST /v1/employees/{id}/face/consent", s.faceConsent)
+	t("POST /v1/employees/{id}/face/enroll", s.enrollFace)
+	t("DELETE /v1/employees/{id}/face", s.deleteFace)
+	t("GET /v1/kiosk-devices", s.list(`SELECT d.id, d.name, d.prefix, d.outlet_id, o.name AS outlet, d.created_at, d.last_seen_at, d.revoked_at
+		FROM kiosk_devices d JOIN outlets o ON o.id=d.outlet_id ORDER BY o.name, d.name`))
+	t("POST /v1/kiosk-devices", s.createKiosk)
+	t("POST /v1/kiosk-devices/{id}/revoke", s.revokeKiosk)
+	t("GET /v1/face/attempts", s.listFaceAttempts)
+	m.HandleFunc("GET /v1/kiosk/hello", s.kiosk(s.kioskHello))
+	m.HandleFunc("POST /v1/kiosk/challenge", s.kiosk(s.kioskChallenge))
+	m.HandleFunc("POST /v1/kiosk/punch", s.kiosk(s.kioskPunch))
+
 	return s.cors(s.logging(m))
 }
 
@@ -104,7 +120,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.CORSOrigin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", s.CORSOrigin)
-			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Kiosk-Token")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)

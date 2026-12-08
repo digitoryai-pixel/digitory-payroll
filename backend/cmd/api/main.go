@@ -15,6 +15,7 @@ import (
 
 	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/api"
 	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/db"
+	"github.com/digitoryai-pixel/digitory-payroll/backend/internal/face"
 )
 
 func env(k, def string) string {
@@ -36,8 +37,9 @@ func main() {
 		os.Exit(1)
 	}
 	srv := &http.Server{
-		Addr:              ":" + env("PORT", "8080"),
-		Handler:           (&api.Server{DB: d, PlatformKey: os.Getenv("PLATFORM_KEY"), CORSOrigin: os.Getenv("CORS_ORIGIN"), Log: log}).Routes(),
+		Addr: ":" + env("PORT", "8080"),
+		Handler: (&api.Server{DB: d, PlatformKey: os.Getenv("PLATFORM_KEY"), CORSOrigin: os.Getenv("CORS_ORIGIN"), Log: log,
+			Face: face.NewClient(os.Getenv("FACE_SERVICE_URL"), os.Getenv("FACE_SERVICE_KEY"))}).Routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
